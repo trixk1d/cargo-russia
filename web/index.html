@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Транзит — управление перевозками</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <div id="auth" hidden></div>
+    <div id="app" hidden>
+      <header><div class="wrap top" id="header"></div></header>
+      <main class="wrap">
+        <div id="heading"></div>
+        <section id="metrics"></section>
+        <section id="panel"></section>
+      </main>
+    </div>
+    <dialog id="modal" aria-labelledby="modalTitle"></dialog>
+    <div id="toast" role="status" hidden></div>
+    <datalist id="cities"></datalist>
+    <noscript>Для работы диспетчерской включите JavaScript.</noscript>
+  </body>
+</html>
