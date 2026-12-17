@@ -1,0 +1,1039 @@
+{
+  "info": {
+    "name": "Транзит. Проверка API перевозок",
+    "description": "Запустите python app.py в деморежиме. Выполните всю коллекцию с установленными cookies по порядку. Создаются тестовая машина и две заявки, которые удаляются в конце. Автор проекта — Сафиуллин Тимур.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Сервер и база данных",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "health"
+          ]
+        },
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "[\"orderId\",\"secondId\",\"version\",\"vehicleId\",\"tracking\",\"date\"].forEach(k => pm.collectionVariables.unset(k)); pm.collectionVariables.set(\"runId\", String(Date.now()).slice(-10));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Сервер и база данных\", () => { pm.expect(payload.status).to.equal(\"ok\"); pm.expect(payload.database).to.equal(\"sqlite\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Вход в деморежим",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/api/demo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "demo"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Вход в деморежим\", () => { pm.expect(payload.user.name).to.equal(\"Сафиуллин Тимур\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Справочник городов и реестр",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/orders",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "orders"
+          ]
+        },
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Справочник городов и реестр\", () => { pm.expect(payload.cities).to.have.lengthOf(49); pm.expect(payload.orders).to.be.an(\"array\"); });",
+              "if (pm.response.code===200) { v.set(\"date\",payload.today); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Расчёт доставки из Москвы в Казань",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/api/quote",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "quote"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"origin\": \"Москва\",\n  \"destination\": \"Казань\",\n  \"weight\": 1000,\n  \"volume\": 4,\n  \"departure\": \"{{date}}\",\n  \"tariff\": \"standard\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Расчёт доставки из Москвы в Казань\", () => { pm.expect(payload.price).to.equal(25200);pm.expect(payload.distance).to.equal(810);pm.expect(payload.days).to.equal(2); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05. Одинаковые города отклоняются",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/api/quote",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "quote"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"origin\": \"Москва\",\n  \"destination\": \"москва\",\n  \"weight\": 1000,\n  \"volume\": 4,\n  \"departure\": \"{{date}}\",\n  \"tariff\": \"standard\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Одинаковые города отклоняются\", () => { pm.expect(payload.error).to.include(\"разных города\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06. Добавить тестовый автомобиль",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/api/vehicles",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "vehicles"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"Тестовый фургон\",\n  \"plate\": \"Т{{runId}}\",\n  \"driver\": \"Тест {{runId}}\",\n  \"capacity\": 1800,\n  \"space\": 15\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Добавить тестовый автомобиль\", () => { pm.expect(payload.capacity).to.equal(1800); });",
+              "if (pm.response.code===201) { v.set(\"vehicleId\",payload.id); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07. Создать первую заявку",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/api/orders",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "orders"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"origin\": \"Москва\",\n  \"destination\": \"Казань\",\n  \"weight\": 1000,\n  \"volume\": 4,\n  \"departure\": \"{{date}}\",\n  \"tariff\": \"standard\",\n  \"customer\": \"Учебная заявка {{runId}}\",\n  \"cargo\": \"Электроника\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Создать первую заявку\", () => { pm.expect(payload.status).to.equal(\"new\");pm.expect(payload.version).to.equal(1); });",
+              "if (pm.response.code===201) { v.set(\"orderId\",payload.id);v.set(\"tracking\",payload.tracking);v.set(\"version\",payload.version); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08. Проверить подбор машины",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/orders/{{orderId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "orders",
+            "{{orderId}}"
+          ]
+        },
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Проверить подбор машины\", () => { pm.expect(payload.choices.some(t=>t.id===Number(v.get(\"vehicleId\"))&&!t.reason)).to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09. Изменить описание груза",
+      "request": {
+        "method": "PATCH",
+        "url": {
+          "raw": "{{baseUrl}}/api/orders/{{orderId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "orders",
+            "{{orderId}}"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": {{version}},\n  \"cargo\": \"Мониторы\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Изменить описание груза\", () => { pm.expect(payload.cargo).to.equal(\"Мониторы\");pm.expect(payload.version).to.equal(2); });",
+              "if (pm.response.code===200) { v.set(\"version\",payload.version); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Отклонить старую версию",
+      "request": {
+        "method": "PATCH",
+        "url": {
+          "raw": "{{baseUrl}}/api/orders/{{orderId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "orders",
+            "{{orderId}}"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": 1,\n  \"cargo\": \"Старая версия\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Отклонить старую версию\", () => { pm.expect(payload.error).to.include(\"изменения\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. Назначить машину",
+      "request": {
+        "method": "PATCH",
+        "url": {
+          "raw": "{{baseUrl}}/api/orders/{{orderId}}/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "orders",
+            "{{orderId}}",
+            "status"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": {{version}},\n  \"status\": \"assigned\",\n  \"vehicle_id\": {{vehicleId}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Назначить машину\", () => { pm.expect(payload.status).to.equal(\"assigned\");pm.expect(payload.cargo).to.equal(\"Мониторы\"); });",
+              "if (pm.response.code===200) { v.set(\"version\",payload.version); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. Создать заявку на те же даты",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/api/orders",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "orders"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"origin\": \"Москва\",\n  \"destination\": \"Казань\",\n  \"weight\": 1000,\n  \"volume\": 4,\n  \"departure\": \"{{date}}\",\n  \"tariff\": \"standard\",\n  \"customer\": \"Учебная заявка {{runId}}\",\n  \"cargo\": \"Тест второй заявки\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Создать заявку на те же даты\", () => { pm.expect(payload.id).not.to.equal(Number(v.get(\"orderId\"))); });",
+              "if (pm.response.code===201) { v.set(\"secondId\",payload.id); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13. Запрет двойного назначения",
+      "request": {
+        "method": "PATCH",
+        "url": {
+          "raw": "{{baseUrl}}/api/orders/{{secondId}}/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "orders",
+            "{{secondId}}",
+            "status"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": 1,\n  \"status\": \"assigned\",\n  \"vehicle_id\": {{vehicleId}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Запрет двойного назначения\", () => { pm.expect(payload.error).to.include(\"Машина занята\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14. Комментарий диспетчера",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/api/orders/{{orderId}}/comments",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "orders",
+            "{{orderId}}",
+            "comments"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"body\": \"Рейс согласован\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Комментарий диспетчера\", () => { pm.expect(payload.ok).to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15. Проверка истории и стоимости",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/orders/{{orderId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "orders",
+            "{{orderId}}"
+          ]
+        },
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Проверка истории и стоимости\", () => { pm.expect(payload.events[0].body).to.equal(\"Рейс согласован\");pm.expect(payload.price).to.equal(25200);pm.expect(payload.status).to.equal(\"assigned\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16. Проверка кода отслеживания",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/track/{{tracking}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "track",
+            "{{tracking}}"
+          ]
+        },
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Проверка кода отслеживания\", () => { pm.expect(payload.status).to.equal(\"assigned\");pm.expect(payload).not.to.have.property(\"customer\");pm.expect(payload).not.to.have.property(\"phone\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17. Выгрузка CSV",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/export.csv?id={{orderId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "export.csv"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{orderId}}"
+            }
+          ]
+        },
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload=pm.response.text();",
+              "pm.test(\"Выгрузка CSV\", () => { pm.expect(payload).to.include(\"Мониторы\");pm.expect(payload).not.to.include(\"Тест второй заявки\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18. Снять назначение",
+      "request": {
+        "method": "PATCH",
+        "url": {
+          "raw": "{{baseUrl}}/api/orders/{{orderId}}/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "orders",
+            "{{orderId}}",
+            "status"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": {{version}},\n  \"status\": \"new\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Снять назначение\", () => { pm.expect(payload.status).to.equal(\"new\");pm.expect(payload.vehicle_id).to.equal(null); });",
+              "if (pm.response.code===200) { v.set(\"version\",payload.version); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19. Удалить первую тестовую заявку",
+      "request": {
+        "method": "DELETE",
+        "url": {
+          "raw": "{{baseUrl}}/api/orders/{{orderId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "orders",
+            "{{orderId}}"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": {{version}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Удалить первую тестовую заявку\", () => { pm.expect(payload.deleted).to.equal(Number(v.get(\"orderId\"))); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20. Отменить вторую заявку",
+      "request": {
+        "method": "PATCH",
+        "url": {
+          "raw": "{{baseUrl}}/api/orders/{{secondId}}/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "orders",
+            "{{secondId}}",
+            "status"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": 1,\n  \"status\": \"cancelled\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Отменить вторую заявку\", () => { pm.expect(payload.status).to.equal(\"cancelled\"); });",
+              "if (pm.response.code===200) { v.set(\"version\",payload.version); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "21. Удалить вторую тестовую заявку",
+      "request": {
+        "method": "DELETE",
+        "url": {
+          "raw": "{{baseUrl}}/api/orders/{{secondId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "orders",
+            "{{secondId}}"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": {{version}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Удалить вторую тестовую заявку\", () => { pm.expect(payload.deleted).to.equal(Number(v.get(\"secondId\"))); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "22. Удалить тестовую машину",
+      "request": {
+        "method": "DELETE",
+        "url": {
+          "raw": "{{baseUrl}}/api/vehicles/{{vehicleId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "vehicles",
+            "{{vehicleId}}"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Удалить тестовую машину\", () => { pm.expect(payload.deleted).to.equal(Number(v.get(\"vehicleId\"))); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "23. Завершить сессию",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/api/logout",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "logout"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Завершить сессию\", () => { pm.expect(payload.ok).to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "24. Без входа реестр недоступен",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/orders",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "orders"
+          ]
+        },
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const v=pm.collectionVariables;",
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "const payload=pm.response.json();",
+              "pm.test(\"Без входа реестр недоступен\", () => { pm.expect(payload.error).to.include(\"Войдите\"); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
