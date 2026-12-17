@@ -1,0 +1,7 @@
+* text=auto
+*.py text eol=lf
+*.js text eol=lf
+*.png binary
+*.pptx binary
+*.pdf binary
+*.woff binary
